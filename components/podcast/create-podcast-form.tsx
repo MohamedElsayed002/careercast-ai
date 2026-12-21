@@ -65,6 +65,7 @@ export const CreatePodcastForm = () => {
             title: '',
             voiceSpeed: 1,
             description: '',
+            language: 'English',
             duration: '1',
             voice1: '',
             voice2: '',
@@ -107,6 +108,7 @@ export const CreatePodcastForm = () => {
         mutate.mutate({
             title: values.title,
             message: values.description,
+            language: values.language,
             duration: values.duration as "1" | "5" | "10" | "20",
             voice1: values.voice1,
             voice2: values.voice2,

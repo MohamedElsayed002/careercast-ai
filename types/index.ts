@@ -1,5 +1,8 @@
 import { z } from 'zod'
 
+export const podcastLanguageSchema = z.enum(["English", "Arabic", "German"])
+export type PodcastLanguage = z.infer<typeof podcastLanguageSchema>
+
 
 export const formSchema = z.object({
     title: z
@@ -11,6 +14,8 @@ export const formSchema = z.object({
         .string()
         .min(10, "Description must be at least 10 characters")
         .max(1000, "Description must be less than 1000 characters"),
+
+    language: podcastLanguageSchema,
 
     // If it's a URL or base64, validate it:
     image: z

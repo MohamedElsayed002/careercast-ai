@@ -11,6 +11,7 @@ import { encrypt } from '@/lib/encryption';
 import { inngest } from '@/inngest/client';
 import { analyzeCVMatchFree, analyzeCVMatchPro, CVReviewFreeTier, CVReviewProTier } from '@/actions/cv-reviewer';
 import { tailorCVFree, tailorCVPro } from '@/actions/ai-job-application-tailor';
+import { podcastLanguageSchema } from '@/types';
 
 export const appRouter = createTRPCRouter({
   getHomePodcast: baseProcedure
@@ -307,6 +308,7 @@ export const appRouter = createTRPCRouter({
   createPodcast: protectedProcedure
     .input(z.object({
       title: z.string().min(1), message: z.string().min(1),
+      language: podcastLanguageSchema.default("English"),
       duration: z.enum(["1", "5", "10", "20"]),
       voice1: z.string(),
       voice2: z.string(),

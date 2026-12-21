@@ -104,6 +104,31 @@ export const PodcastDetailsSection = ({ form }: PodcastDetailsSectionProps) => {
                 />
                 <FormField
                     control={form.control}
+                    name="language"
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-base font-semibold">Dialogue Language</FormLabel>
+                            <FormDescription>
+                                Choose the language for the generated dialogue and spoken audio
+                            </FormDescription>
+                            <FormControl>
+                                <Select onValueChange={field.onChange} value={field.value}>
+                                    <SelectTrigger aria-label="Select dialogue language" className="w-full">
+                                        <SelectValue placeholder="Choose a language..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="English">English</SelectItem>
+                                        <SelectItem value="Arabic">Arabic</SelectItem>
+                                        <SelectItem value="German">German</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
+                <FormField
+                    control={form.control}
                     name='credential'
                     render={({ field }) => (
                         <FormItem>

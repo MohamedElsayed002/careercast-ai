@@ -23,6 +23,7 @@ export const generatePodcast = inngest.createFunction(
       userId,
       title,
       message,
+      language = "English",
       duration,
       voice1,
       voice2,
@@ -87,7 +88,8 @@ export const generatePodcast = inngest.createFunction(
         message,
         duration,
         decrypt(credentialValue.value),
-        textModel
+        textModel,
+        language
       );
     });
 

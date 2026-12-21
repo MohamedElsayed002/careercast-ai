@@ -10,6 +10,7 @@ import prisma from "@/utils/db";
 import { decrypt } from "@/lib/encryption";
 import { DebateSchema, optionsType, PodcastEducationalContentSchema } from "@/types";
 import { parseTargetMinutes, sanitizeObject } from "@/lib/utils";
+import type { PodcastLanguage } from "@/types";
 
 
 
@@ -18,8 +19,30 @@ export async function createDebateText(
     message: string,
     duration: string = "1",
     credential: string,
-    model: string) {
+    model: string,
+    language: PodcastLanguage = "English") {
     const targetMinutes = parseTargetMinutes(duration);
+    const languagePhrases: Record<PodcastLanguage, {
+        speaker1Expansion: string;
+        speaker2Expansion: string;
+        repetition: string;
+    }> = {
+        English: {
+            speaker1Expansion: "That's a really important point you've raised. Let me add another perspective to this discussion. There are several factors we should consider here, and I think it's worth exploring this in more depth. What do you think about the broader implications of this topic?",
+            speaker2Expansion: "I appreciate you bringing that up. I'd like to expand on that thought a bit more. There's definitely more to explore here, and I think we should consider how this relates to other aspects of the conversation. Can you help me understand your position better?",
+            repetition: "This is an important point that deserves further exploration."
+        },
+        Arabic: {
+            speaker1Expansion: "هذه نقطة مهمة جدًا. دعني أضيف منظورًا آخر إلى هذا النقاش. هناك عدة عوامل ينبغي أن نأخذها في الاعتبار، وأرى أن التعمق فيها مفيد. ما رأيك في الآثار الأوسع لهذا الموضوع؟",
+            speaker2Expansion: "أقدّر طرحك لهذه النقطة. أود التوسع فيها قليلًا. ما زالت هناك جوانب أخرى تستحق النقاش، وينبغي أن نبحث ارتباطها ببقية الحوار. هل يمكنك توضيح موقفك أكثر؟",
+            repetition: "هذه نقطة مهمة تستحق مزيدًا من النقاش."
+        },
+        German: {
+            speaker1Expansion: "Das ist ein sehr wichtiger Punkt. Lass mich eine weitere Perspektive in die Diskussion einbringen. Wir sollten mehrere Faktoren berücksichtigen und sie genauer untersuchen. Was denkst du über die weiterreichenden Folgen dieses Themas?",
+            speaker2Expansion: "Danke, dass du das ansprichst. Ich möchte diesen Gedanken noch etwas ausführen. Es gibt hier noch mehr zu betrachten, und wir sollten überlegen, wie dies mit anderen Aspekten des Gesprächs zusammenhängt. Kannst du mir deinen Standpunkt genauer erklären?",
+            repetition: "Dieser wichtige Punkt verdient eine weitere Betrachtung."
+        }
+    };
     // Use conservative words per minute (160-170 wpm is typical for speech)
     // We use 160 to ensure we get enough content and account for pauses
     const wordsPerMin = 160;
@@ -39,6 +62,11 @@ export async function createDebateText(
     const maxTurns = Math.max(requiredTurns + 10, targetMinutes <= 1 ? 8 : targetMinutes <= 5 ? 18 : targetMinutes <= 10 ? 30 : 80);
 
     const prompt = `Create a debate podcast episode about "${message}" between two speakers.
+
+LANGUAGE REQUIREMENT:
+- Write the title, summary, and every dialogue line entirely in ${language}.
+- Do not translate the requested output back into English or switch languages during the debate.
+- Keep speaker names as SPEAKER1 and SPEAKER2.
 
 ABSOLUTELY CRITICAL REQUIREMENTS - THESE ARE MANDATORY:
 - TOTAL WORD COUNT: You MUST generate EXACTLY ${targetWordsActual} to ${maxWords} words total across all dialogue
@@ -81,6 +109,7 @@ REMEMBER: The total word count across all dialogue.text fields MUST be at least 
             model: openaiVercel(model),
             schema: DebateSchema,
             prompt,
+
             maxOutputTokens: maxOutputTokensEstimate,
             experimental_telemetry: {
                 isEnabled: true,
@@ -162,8 +191,8 @@ REMEMBER: The total word count across all dialogue.text fields MUST be at least 
 
                 // Create additional dialogue that expands on the topic
                 const expansionText = nextSpeaker === "SPEAKER1"
-                    ? `That's a really important point you've raised. Let me add another perspective to this discussion. There are several factors we should consider here, and I think it's worth exploring this in more depth. What do you think about the broader implications of this topic?`
-                    : `I appreciate you bringing that up. I'd like to expand on that thought a bit more. There's definitely more to explore here, and I think we should consider how this relates to other aspects of the conversation. Can you help me understand your position better?`;
+                    ? languagePhrases[language].speaker1Expansion
+                    : languagePhrases[language].speaker2Expansion;
 
                 expandedDialogue.push({
                     speaker: nextSpeaker,
@@ -194,14 +223,36 @@ REMEMBER: The total word count across all dialogue.text fields MUST be at least 
             }
         });
         
-        const baseDialogue = [
-            { speaker: "SPEAKER1" as const, text: `I think ${message} is an important topic that deserves thorough discussion. There are many aspects we need to explore.` },
-            { speaker: "SPEAKER2" as const, text: `I agree it's important, but I see it from a different perspective. Let me explain my viewpoint in detail.` },
-            { speaker: "SPEAKER1" as const, text: `That's interesting. Can you elaborate on that point? I'd like to understand your reasoning better.` },
-            { speaker: "SPEAKER2" as const, text: `Certainly. I believe there are multiple factors to consider here, and each one plays a crucial role in understanding the full picture.` },
-            { speaker: "SPEAKER1" as const, text: `I see what you mean, though I have some concerns about that approach. Let me share why I think differently.` },
-            { speaker: "SPEAKER2" as const, text: `That's fair. Let's explore those concerns together and see if we can find common ground or at least understand each other better.` }
-        ];
+        const baseDialogueByLanguage = {
+            English: [
+                `I think ${message} is an important topic that deserves thorough discussion. There are many aspects we need to explore.`,
+                `I agree it's important, but I see it from a different perspective. Let me explain my viewpoint in detail.`,
+                `That's interesting. Can you elaborate on that point? I'd like to understand your reasoning better.`,
+                `Certainly. I believe there are multiple factors to consider here, and each one plays a crucial role in understanding the full picture.`,
+                `I see what you mean, though I have some concerns about that approach. Let me share why I think differently.`,
+                `That's fair. Let's explore those concerns together and see if we can find common ground or at least understand each other better.`
+            ],
+            Arabic: [
+                `أعتقد أن موضوع ${message} مهم ويستحق نقاشًا معمقًا. هناك جوانب كثيرة ينبغي أن نستكشفها.`,
+                `أتفق على أهميته، لكنني أراه من منظور مختلف. دعني أوضح وجهة نظري بالتفصيل.`,
+                `هذا مثير للاهتمام. هل يمكنك توضيح هذه النقطة؟ أود أن أفهم أسبابك بشكل أفضل.`,
+                `بالتأكيد. أرى أن هناك عوامل متعددة يجب أخذها في الاعتبار، ولكل منها دور مهم في فهم الصورة كاملة.`,
+                `أفهم ما تقوله، لكن لدي بعض المخاوف بشأن هذا النهج. دعني أوضح سبب اختلاف رأيي.`,
+                `هذا منطقي. لنتناول هذه المخاوف معًا ونرى إن كان بإمكاننا إيجاد أرضية مشتركة أو فهم وجهات نظر بعضنا بشكل أفضل.`
+            ],
+            German: [
+                `Ich halte das Thema ${message} für wichtig und diskussionswürdig. Es gibt viele Aspekte, die wir näher betrachten sollten.`,
+                `Ich stimme zu, dass es wichtig ist, sehe es aber aus einer anderen Perspektive. Lass mich meinen Standpunkt genauer erklären.`,
+                `Das ist interessant. Kannst du diesen Punkt näher erläutern? Ich möchte deine Gründe besser verstehen.`,
+                `Natürlich. Ich denke, wir müssen mehrere Faktoren berücksichtigen, die alle wichtig sind, um das Gesamtbild zu verstehen.`,
+                `Ich verstehe, was du meinst, habe aber einige Bedenken bei diesem Ansatz. Lass mich erklären, warum ich anderer Meinung bin.`,
+                `Das ist ein fairer Punkt. Lass uns diese Bedenken gemeinsam untersuchen und sehen, ob wir eine gemeinsame Grundlage finden oder einander besser verstehen können.`
+            ]
+        } satisfies Record<PodcastLanguage, string[]>;
+        const baseDialogue = baseDialogueByLanguage[language].map((text, index) => ({
+            speaker: index % 2 === 0 ? "SPEAKER1" as const : "SPEAKER2" as const,
+            text
+        }));
 
         // For longer podcasts, repeat and expand the dialogue
         const fallbackDialogue = [];
@@ -209,13 +260,17 @@ REMEMBER: The total word count across all dialogue.text fields MUST be at least 
         for (let i = 0; i < repetitions; i++) {
             fallbackDialogue.push(...baseDialogue.map(item => ({
                 ...item,
-                text: i > 0 ? `${item.text} This is an important point that deserves further exploration.` : item.text
+                text: i > 0 ? `${item.text} ${languagePhrases[language].repetition}` : item.text
             })));
         }
 
         return {
-            title: `Debate: ${message}`,
-            summary: `A discussion about ${message} between two speakers with different perspectives.`,
+            title: language === "Arabic" ? `نقاش حول: ${message}` : language === "German" ? `Debatte: ${message}` : `Debate: ${message}`,
+            summary: language === "Arabic"
+                ? `نقاش حول ${message} بين متحدثين لديهما وجهتا نظر مختلفتان.`
+                : language === "German"
+                    ? `Eine Diskussion über ${message} zwischen zwei Personen mit unterschiedlichen Perspektiven.`
+                    : `A discussion about ${message} between two speakers with different perspectives.`,
             dialogue: fallbackDialogue
         }
     }
